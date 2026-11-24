@@ -1,0 +1,51 @@
+#-------------------------------------------------------------------------------
+# @file    _config.yml                                   Last Change: 2026-11-24
+# @author  Arthur.Taylor (NWS/OMD/MDSD)
+# @brief   Jekyll settings for the SDP pages (GitHub Pages)
+#-------------------------------------------------------------------------------
+title: SLOSH Display Program
+pageOrder: order   # Sort the page list in the sidebar by the "order" field
+otherSite:         # A link near the look button
+  title: SLOSH Model
+  url: https://noaa-mdl.github.io/slosh/
+markdown: kramdown
+
+# Only the pages are built; GitHub Pages would try every folder otherwise
+exclude:
+  - bin
+  - bnt
+  - data
+  - distrib
+  - etc
+  - geodata
+  - output
+  - profiles
+  - rexfiles
+  - shpfiles
+  - dd3.kit
+  - sloshdsp.kit
+  - sloshdsp.ini
+  - sloshdsp.bat
+  - ndbcstat.txt
+  - nosstat.txt
+
+# Turn links to other pages (./docs/history.md) into links to the built pages
+plugins:
+  - jekyll-relative-links
+relative_links:
+  enabled: true
+  collections: false
+
+# Every page uses the layout in _layouts/default.html.  The home page and the
+# licence pages are not in the sidebar list.
+defaults:
+  - scope: { path: "" }
+    values: { layout: "default" }
+  - scope: { path: "README.md" }
+    values: { landing: true }
+  - scope: { path: "INTENT.md" }
+    values: { landing: true }
+  - scope: { path: "NOTICE.md" }
+    values: { landing: true }
+  - scope: { path: "LICENSE.md" }
+    values: { landing: true }

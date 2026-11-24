@@ -1,21 +1,41 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-look="classic">
 <head>
   <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
-  <title>{{ page.title | default: "SLOSH Display Program" }}</title>
+  <title>{{ page.title | default: site.title }}</title>
 
   <!-- OMD Metadata -->
   <meta name="DC.creator" content="NWS/Office of Modeling and Development">
   <meta name="rating" content="general">
   <meta name="resource-type" content="document">
   <meta name="distribution" content="global">
-  <meta charset="iso-8859-1">
 
   <!-- Link to our custom CSS -->
   <link rel="stylesheet" type="text/css" href="{{ '/assets/css/style.css' | relative_url }}">
+  <!-- Look (classic or dark): the choice is kept in the browser -->
+  <link rel="stylesheet" type="text/css" href="{{ '/assets/css/looks.css' | relative_url }}">
+  <script>
+    // Set the look before the page is drawn, so there is no flash.
+    // ?look=dark (from a ctrl-click or middle-click on the look button)
+    // applies to this tab only; otherwise use this tab's or the saved choice.
+    try {
+      var look = null;
+      var m = location.search.match(/[?&]look=(dark|classic)/);
+      if (m) {
+        look = m[1];
+        sessionStorage.setItem('look', look);
+      } else {
+        look = sessionStorage.getItem('look') || localStorage.getItem('look');
+      }
+      document.documentElement.setAttribute('data-look',
+        look === 'dark' ? 'dark' : 'classic');
+    } catch (e) { /* storage blocked: stay with classic */ }
+  </script>
   <link rel="icon" type="image/png" href="{{ '/assets/images/favicon.ico' | relative_url }}">
 </head>
 <body>
+{% assign sortKey = site.pageOrder | default: "name" %}
+{% assign menuPages = site.pages | where_exp: "p", "p.name contains '.md'" | where_exp: "p", "p.name != 'index.md'" | where_exp: "p", "p.landing != true" | where_exp: "p", "p.order != nil" | sort: sortKey %}
 
 <!-- NWS HEADER -->
 <div class="nwsHead">
@@ -25,7 +45,7 @@
   </a>
   <div class="nwsHeadMid">
     <!-- Jekyll will dynamically insert the page title here -->
-    <span class="nwsHeadTitle">{{ page.title | default: "SLOSH DISPLAY PROGRAM" }}</span>
+    <span class="nwsHeadTitle">{{ page.title | default: site.title }}</span>
     <br>
     <a class="nwsHeadNoaa" href="https://www.noaa.gov" target="_blank" rel="noopener noreferrer">N A T I O N A L
       &nbsp;&nbsp;&nbsp;O C E A N I C
@@ -66,23 +86,28 @@
 </div>
 <div class="topSpacer"></div>
 
-<!-- Horizontal Navigation Bar -->
-<div class="nav-wrapper">
-  <div class="site-nav">
-    <hr class="nav-divider">
-    <nav class="nav-links" style="display: flex; justify-content: space-between;">
-      <span>
-        <a href="{{ '/' | relative_url }}">SDP</a> |
-        <a href="{{ '/docs/storm-surge-basics.html' | relative_url }}">Storm Surge Basics</a> |
-        <a href="{{ '/docs/history.html' | relative_url }}">SDP - History</a>
-      </span>
-      <span>
-        <a href="https://noaa-mdl.github.io/slosh/" target="_blank" rel="noopener noreferrer">SLOSH Model ↗</a>
-      </span>
-    </nav>
-    <hr class="nav-divider">
-  </div>
-</div>
+<!-- SIDEBAR: look button, page list, and the outline of the current page -->
+<nav class="side-nav">
+  <a class="look-btn side-look" id="lookBtn" href="{{ page.url | relative_url }}?look=dark" onclick="return switchLook(event)" title="Switch between the classic (light) and the dark look. Ctrl-click or middle-click: open in a new tab.">Dark</a>
+  {% if site.otherSite %}
+  <a class="side-link" href="{{ site.otherSite.url }}" target="_blank" rel="noopener noreferrer">{{ site.otherSite.title }} &#8599;</a>
+  {% endif %}
+  <span class="side-sep"></span>
+  <a class="side-btn side-home" href="{{ '/' | relative_url }}">{{ site.title }}</a>
+  {% comment %} Only pages with an "order" field are listed (GitHub also builds
+     the .md files that have no front matter).  A page with "parent: TITLE" is
+     listed under the page TITLE. {% endcomment %}
+  {% assign topPages = menuPages | where_exp: "p", "p.parent == nil" %}
+  {% for p in topPages %}
+  {% include side-page.html p=p %}
+  {% assign kids = menuPages | where: "parent", p.title %}
+  {% if p.title %}
+  {% for k in kids %}
+  {% include side-page.html p=k kid="kid" %}
+  {% endfor %}
+  {% endif %}
+  {% endfor %}
+</nav>
 
 <!-- MAIN MARKDOWN CONTENT INJECTED HERE -->
 <div class="main-content">
@@ -122,6 +147,92 @@
   </div>
 </div>
 <script>
+  // The sidebar follows the reader: the outline entry of the section on
+  // screen is marked, and the sidebar is scrolled to keep it in view.
+  (function() {
+    var side = document.querySelector('.side-nav');
+    var links = document.querySelectorAll('.side-toc a');
+    if (!side || links.length === 0) { return; }
+    var byId = {};
+    links.forEach(function(a) { byId[a.getAttribute('href').slice(1)] = a; });
+    var heads = Array.prototype.filter.call(
+      document.querySelectorAll('.main-content h2'),
+      function(h) { return byId[h.id]; });
+
+    function show(el) {
+      // Scroll only the sidebar (not the page) so that el is visible.
+      if (side.scrollHeight <= side.clientHeight) { return; }
+      var top = el.offsetTop; // Measured from the sidebar (it is positioned)
+      var bottom = top + el.offsetHeight;
+      if (top < side.scrollTop + 60) {
+        side.scrollTop = top - 60;
+      } else if (bottom > side.scrollTop + side.clientHeight - 30) {
+        side.scrollTop = bottom - side.clientHeight + 30;
+      }
+    }
+    // The last sections cannot reach the top of a short page, so a click on
+    // an entry marks that entry until the reader scrolls.
+    var pinned = null;
+    function unpin() { pinned = null; }
+    ['wheel', 'touchstart', 'keydown'].forEach(function(ev) {
+      window.addEventListener(ev, unpin, { passive: true });
+    });
+    links.forEach(function(a) {
+      a.addEventListener('click', function() {
+        pinned = document.getElementById(a.getAttribute('href').slice(1));
+        window.setTimeout(update, 0);
+      });
+    });
+    function update() {
+      var now = null;
+      heads.forEach(function(h) {
+        if (h.getBoundingClientRect().top <= 100) { now = h; }
+      });
+      if (pinned) { now = pinned; }
+      // At the very end of the page the last section is the one being read
+      var atEnd = window.innerHeight + window.scrollY >=
+        document.documentElement.scrollHeight - 2;
+      if (atEnd && !pinned && heads.length > 0) {
+        now = heads[heads.length - 1];
+      }
+      links.forEach(function(a) { a.classList.remove('toc-now'); });
+      if (now) {
+        byId[now.id].classList.add('toc-now');
+        show(byId[now.id]);
+      }
+    }
+    window.addEventListener('scroll', update, { passive: true });
+    var lit = document.querySelector('.side-on');
+    if (lit) { show(lit); }
+    update();
+  })();
+
+  // Switch this page between classic and dark and remember it (this tab and
+  // the browser).  A ctrl-click, middle-click or shift-click is left to the
+  // browser: the link (?look=...) then opens in a new tab with that look.
+  function lookLabel() {
+    var dark = document.documentElement.getAttribute('data-look') === 'dark';
+    var btn = document.getElementById('lookBtn');
+    btn.textContent = dark ? 'Classic' : 'Dark';
+    btn.href = location.pathname + '?look=' + (dark ? 'classic' : 'dark');
+  }
+  function switchLook(ev) {
+    if (ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) {
+      return true;
+    }
+    var to = document.documentElement.getAttribute('data-look') === 'dark'
+      ? 'classic' : 'dark';
+    document.documentElement.setAttribute('data-look', to);
+    try {
+      sessionStorage.setItem('look', to);
+      localStorage.setItem('look', to);
+    } catch (e) { /* ignore */ }
+    lookLabel();
+    return false;
+  }
+  lookLabel();
+</script>
+<script>
   const copyIcon = '<svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="14" height="14" rx="2" ry="2"></rect><path d="M16 16v2a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2"></path></svg>';
   const checkIcon = '<svg viewBox="0 0 24 24" width="14" height="14" stroke="#28a745" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
 
@@ -149,7 +260,7 @@
   });
 
   // 2. Setup inline copy buttons for linked files
-  document.querySelectorAll('a[href*="config/"], a[href$=".sh"]').forEach(function(link) {
+  document.querySelectorAll('a[href*="config/"], a[href*="bin/"], a[href$=".sh"]').forEach(function(link) {
     var inlineBtn = document.createElement('button');
     inlineBtn.className = 'inline-copy-btn';
     inlineBtn.type = 'button';
