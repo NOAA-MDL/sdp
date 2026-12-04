@@ -1,5 +1,5 @@
 /*------------------------------------------------------------------------------
- * @file    looks.css                                     Last Change: 2026-11-24
+ * @file    looks.css                                     Last Change: 2026-12-04
  * @author  Arthur.Taylor (NWS/OMD/MDSD)
  * @brief   Page layout, sidebar, and the classic and dark looks
  *----------------------------------------------------------------------------*/
@@ -135,6 +135,9 @@ a.side-btn.side-kid { margin-left: 14px; font-size: 13px; }
   border-top: 1px solid #c5c5c5;
   margin: 6px 0 4px 0;
 }
+
+/* The header stays white in both looks, so its text must stay dark */
+.nwsHead { color: #000000; }
 
 /* ----- Dark look ----- */
 html[data-look="dark"] {
